@@ -1,6 +1,5 @@
-import Joi from "Joi";
+import Joi from "joi";
 import { gender } from "../../common/enum/enum.js";
-// joi
 
 export const UserSignUpSchema = {
   body: Joi.object({

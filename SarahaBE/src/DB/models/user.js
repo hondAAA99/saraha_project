@@ -44,7 +44,7 @@ const userSchema = Schema(
       default: role.user,
     },
     profilePhoto: {
-      type: String,
+      type: [Object],
     },
   },
   {

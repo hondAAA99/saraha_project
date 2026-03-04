@@ -4,17 +4,34 @@ import { authenticate } from "../../common/middleWare/authentication.js";
 import { authorization } from "../../common/middleWare/authorization.js";
 import { validateMiddleWare } from "../../common/middleWare/validation.js";
 import * as UV from "./user.Schema.js";
-import { upload } from "../../common/middleWare/multer.js";
+import { uploadLocal, uploadHost } from "../../common/middleWare/multer.js";
 import { fileExt } from "../../common/enum/enum.js";
 
 const userRouter = Router();
 
 userRouter.post(
   "/signup",
-  upload({ customPath: "users", customTypes: [...fileExt.image] }).single(
-    "attachment",
-  ),
-  // validateMiddleWare(UV.UserSignUpSchema),
+  // uploadLocal({ customTypes: fileExt.image }).fields([
+  //   {
+  //     name: "attachment",
+  //     maxCount: 1,
+  //   },
+  //   {
+  //     name: "attachments",
+  //     maxCount: 2,
+  //   },
+  // ]),
+  uploadHost({ customTypes: fileExt.image }).fields([
+    {
+      name: "attachment",
+      maxCount: 1,
+    },
+    {
+      name: "attachments",
+      maxCount: 2,
+    },
+  ]),
+  validateMiddleWare(UV.UserSignUpSchema),
   user.signUp,
 );
 
