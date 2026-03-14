@@ -1,21 +1,23 @@
 import jwt from "jsonwebtoken";
-import { SECRET_ACCESS_TOKEN } from "../../../../config/env.services.js";
+import * as SECRET from "../../../../config/env.services.js";
 
-export const signToken = (id) => {
-  const token = jwt.sign(
-    {
-      userId: id,
-    },
-    SECRET_ACCESS_TOKEN,
-    {
-      expiresIn: "1h",
-    },
-  );
-
+export const genToken = ({data , secret , opts}) => {
+  const token = jwt.sign(data,secret,opts);
   return token;
 };
 
-export const decodeToken = (token) => {
-  const verify = jwt.verify(token, SECRET_ACCESS_TOKEN);
+export const decodeUserAccesToken = (token) => {
+  const verify = jwt.verify(token, SECRET.SECRET_USER_ACCESS_TOKEN);
+  return verify;
+};
+
+export const decodeAdminAccesToken = (token) => {
+  const verify = jwt.verify(token, SECRET.SECRET_ADMIN_ACCESS_TOKEN);
+  return verify;
+};
+
+
+export const decodeUserRefreshToken = (token) => {
+  const verify = jwt.verify(token, SECRET.SECRET_USER_REFRESH_TOKEN);
   return verify;
 };

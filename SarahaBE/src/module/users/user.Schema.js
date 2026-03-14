@@ -1,47 +1,64 @@
 import Joi from "joi";
-import { gender } from "../../common/enum/enum.js";
+import { generalRuls } from "../../common/utils/generalRules.js";
 
-export const UserSignUpSchema = {
+export const UserSignUpSchema = Joi.object({
   body: Joi.object({
-    userName: Joi.string().min(1).required().messages({
-      "any-required": "userName is required feild",
-      "string-min": "userName must be at least 1 char",
-    }),
-    email: Joi.string().email().required().messages({
-      "any-required": "email is required feild",
-      "string-email": "email feild must be a valid email",
-    }),
-    password: Joi.string().alphanum().required().messages({
-      "any-required": "password is required feild",
-      "string-alphanum": "password must not contain a special chars",
-    }),
-    cpassword: Joi.string().valid(Joi.ref("password")).required().messages({
-      "any-required": "cpassword is required feild",
-      "string-ref": "the password is not the name",
-    }),
-    phone: Joi.number().integer().greater(8).required().messages({
-      "any-required": "phone is required feild",
-      "number-greater": "phone must be at least 8 digits",
-      "number-integer": "phone must contain only digits",
-    }),
-    age: Joi.number().positive().integer().greater(3).required().messages({
-      "any-required": "age is required feild",
-      "number-positive": "age must be a positive number",
-      "number-integer": "age a fixed number",
-      "number-greater": "you must be more than 3 years old",
-    }),
-    gender: Joi.string().valid(gender.male, gender.female).default(gender.male),
-    role: Joi.string().default("user"),
+    userName: generalRuls.userName.required(),
+    email: generalRuls.email.required(),
+    password: generalRuls.password.required(),
+    cpassword: generalRuls.cpassword.required(),
+    phone: generalRuls.phone.required(),
+    age: generalRuls.age.required(),
+    gender: generalRuls.gender,
+    role: generalRuls.role,
   }).required(),
-};
 
-export const UserLogInSchema = {
-  body: Joi.object({
-    email: Joi.string().email().required().messages({
-      "any-required": "email is required feild",
-    }),
-    password: Joi.string().required().messages({
-      "any-required": "email is required feild",
-    }),
+  // fields
+  files: Joi.object({
+    attachment: Joi.array()
+      .max(1)
+      .items(generalRuls.files.required())
+      .required(),
+    attachments: Joi.array()
+      .max(2)
+      .items(generalRuls.files.required())
+      .required(),
   }).required(),
-};
+});
+
+export const UserLogInSchema = Joi.object({
+  body: Joi.object({
+    email: generalRuls.email.required(),
+    password: generalRuls.password.required(),
+  }).required(),
+});
+
+export const UserGetProfile = Joi.object({
+  headers : Joi.object({
+    Authorization: generalRuls.Authorization.required()
+  }).required()
+})
+
+export const UserShareProfileSchema = Joi.object({
+  params : {
+    userId : generalRuls.userId.required(),
+  }
+})
+
+export const UserUpdatePasswordSchema = Joi.object({
+  body : {
+    oldPassword : generalRuls.password.required(),
+    newPassword : generalRuls.password.required(),
+    cNewPassword : generalRuls.password.valid(Joi.ref('newPassword')).required()
+  }
+}).required()
+
+export const UserUpdatedata = Joi.object({
+  body : {
+    lastName :generalRuls.userName,
+    firstName :generalRuls.userName,
+    phone : generalRuls.phone,
+    gender : generalRuls.gender,
+    age : generalRuls.age,
+  }
+}).required();

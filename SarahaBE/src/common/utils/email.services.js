@@ -28,6 +28,5 @@ export const sentOIP = async ({ email }) => {
     text: `this is your verfiction code ${otp}`,
   });
 
-  console.log(nodemailer.getTestMessageUrl(testEmail));
   return otp ;
 };

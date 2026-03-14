@@ -4,24 +4,13 @@ import { authenticate } from "../../common/middleWare/authentication.js";
 import { authorization } from "../../common/middleWare/authorization.js";
 import { validateMiddleWare } from "../../common/middleWare/validation.js";
 import * as UV from "./user.Schema.js";
-import { uploadLocal, uploadHost } from "../../common/middleWare/multer.js";
-import { fileExt } from "../../common/enum/enum.js";
+import { uploadHost, uploadLocal } from "../../common/middleWare/multer.js";
+import * as en from "../../common/enum/enum.js";
 
 const userRouter = Router();
-
 userRouter.post(
   "/signup",
-  // uploadLocal({ customTypes: fileExt.image }).fields([
-  //   {
-  //     name: "attachment",
-  //     maxCount: 1,
-  //   },
-  //   {
-  //     name: "attachments",
-  //     maxCount: 2,
-  //   },
-  // ]),
-  uploadHost({ customTypes: fileExt.image }).fields([
+  uploadLocal({ customTypes: en.fileExt.image }).fields([
     {
       name: "attachment",
       maxCount: 1,
@@ -34,20 +23,55 @@ userRouter.post(
   validateMiddleWare(UV.UserSignUpSchema),
   user.signUp,
 );
-
-userRouter.get("/login", validateMiddleWare(UV.UserLogInSchema), user.logIn);
-
 userRouter.post("/signup/gmail", user.signUpWithGoogle);
-
+userRouter.get("/login", validateMiddleWare(UV.UserLogInSchema), user.logIn);
+userRouter.get("/token", user.getAccessToken);
 userRouter.get(
   "/getProfile",
   authenticate,
-  authorization(["user"]),
+  authorization([en.role.user, en.role.admin]),
   user.getProfile,
 );
+userRouter.get(
+  "/share-profile/:userId",
+  validateMiddleWare(UV.UserShareProfileSchema),
+  user.shareProfile,
+);
+userRouter.patch(
+  "/update-user",
+  validateMiddleWare(UV.UserGetProfile),
+  authenticate,
+  user.updateUser,
+);
+userRouter.patch(
+  "/update-password",
+  validateMiddleWare(UV.UserUpdatePasswordSchema),
+  authenticate,
+  user.updatePassword,
+);
+userRouter.delete("/logout", authenticate, user.logout);
 
-userRouter.get("/{*demo}", (req, res, next) => {
-  res.status(200).send("hello my user");
-});
+userRouter.get(
+  "/count-search/:userId",
+  authenticate,
+  authorization([en.role.admin]),
+  user.countSearch,
+);
+
+userRouter.delete("/deleteProfilePhoto", authenticate, user.deleteProfilePhoto);
+
+userRouter.patch(
+  "/updateProfilePicture",
+  authenticate,
+  uploadLocal({ customTypes: en.fileExt.image }).single("attachment"),
+  user.updateProfilePicture,
+);
+
+userRouter.patch(
+  "/updateCoverPicture",
+  authenticate,
+  uploadLocal({ customTypes: en.fileExt.image }).array("attachments", 2),
+  user.updateCoverPicture,
+);
 
 export default userRouter;

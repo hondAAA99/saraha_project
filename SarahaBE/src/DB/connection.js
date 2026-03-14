@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
 import { DB_URI } from '../../config/env.services.js';
 
-export const main = async () => {
+export const DB_Connection = async () => {
   return await mongoose.connect(DB_URI,{serverSelectionTimeoutMS : 5000});
 };
 
-main()
+DB_Connection()
   .then(() => {
     console.log(`connected to DB on ${DB_URI}`);
   })

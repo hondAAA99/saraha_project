@@ -1,5 +1,6 @@
 import express from "express";
-import { main } from "./DB/connection.js";
+import { DB_Connection } from "./DB/connection.js";
+// import { redisConnection } from "./DB/redis/redis.connection.js";
 import userRouter from "./module/users/user.controller.js";
 import cors from "cors";
 import { PORT, HOST } from "../config/env.services.js";
@@ -8,10 +9,11 @@ const app = express();
 const port = PORT;
 const host = HOST;
 const bootstrap = () => {
-  main(); // DB conection
+  DB_Connection(); 
+  // redisConnection();
   app.use(cors(), express.json());
 
-  app.use("/uploads", express.static("uploads"));
+  // app.use("/uploads", express.static("uploads")); // ******************************
   app.use("/users", userRouter);
 
   app.get("/{*demo}", (req, res) => {

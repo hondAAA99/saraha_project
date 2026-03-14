@@ -3,7 +3,7 @@ import { provider, gender, role } from "../../common/enum/enum.js";
 
 const userSchema = Schema(
   {
-    fistName: {
+    firstName: {
       type: String,
       require: true,
       minLength: 4,
@@ -44,7 +44,20 @@ const userSchema = Schema(
       default: role.user,
     },
     profilePhoto: {
-      type: [Object],
+      type: Schema.Types.Array,
+    },
+    coverPhoto: {
+      type: Schema.Types.Array,
+    },
+    gallery: {
+      type: Schema.Types.Array,
+    },
+    Credential: {
+      type: Date,
+    },
+    countSearch: {
+      type: Number,
+      default : 0,
     },
   },
   {
@@ -58,14 +71,14 @@ const userSchema = Schema(
 userSchema
   .virtual("userName")
   .get(function () {
-    return this.fistName + " " + this.lastName;
+    return this.firstName + " " + this.lastName;
   })
   .set(function (v) {
-    let [fName, lName] = v.split(" ");
-    this.fistName = fName;
-    this.lastName = lName;
+    let [fn, ln] = v.split(" ");
+    this.firstName = fn;
+    this.lastName = ln;
   });
 
-const userModel = mongoose.models.user || mongoose.model("users", userSchema);
+const userModel = mongoose.models.user || model("users", userSchema);
 
 export default userModel;
