@@ -5,10 +5,9 @@ export const uploadLocal = ({
   customPath = "general",
   customTypes = [],
 } = {}) => {
-
   const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-      const fullPath = `uploads/${customPath}/${req.body.email??req.user.email}`;
+      const fullPath = `uploads/${customPath}/${req.body.email ?? req.user.email}`;
       if (!fs.existsSync(fullPath)) {
         fs.mkdirSync(`${fullPath}`, { recursive: true });
       }

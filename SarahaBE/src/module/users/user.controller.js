@@ -10,7 +10,7 @@ import * as en from "../../common/enum/enum.js";
 const userRouter = Router();
 userRouter.post(
   "/signup",
-  uploadLocal({ customTypes: en.fileExt.image }).fields([
+  uploadLocal({customPath: 'users' , customTypes: en.fileExt.image }).fields([
     {
       name: "attachment",
       maxCount: 1,
@@ -63,14 +63,16 @@ userRouter.delete("/deleteProfilePhoto", authenticate, user.deleteProfilePhoto);
 userRouter.patch(
   "/updateProfilePicture",
   authenticate,
-  uploadLocal({ customTypes: en.fileExt.image }).single("attachment"),
+  uploadLocal({ customPath: "users", customTypes: en.fileExt.image }).single("attachment"),
   user.updateProfilePicture,
 );
 
+userRouter.delete("/deleteCoverPhoto", authenticate, user.deleteCoverPhotos);
+
 userRouter.patch(
-  "/updateCoverPicture",
+  "/updateCoverPictures",
   authenticate,
-  uploadLocal({ customTypes: en.fileExt.image }).array("attachments", 2),
+  uploadLocal({ customPath: 'users' ,customTypes: en.fileExt.image }).array("attachments", 2),
   user.updateCoverPicture,
 );
 

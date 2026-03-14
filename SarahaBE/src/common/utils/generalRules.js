@@ -46,7 +46,7 @@
         size: Joi.number(),
     }),
 
-    Authorization: Joi.string(),
+    authorization: Joi.string(),
     userId: Joi.string().length(24).hex(),
 
 

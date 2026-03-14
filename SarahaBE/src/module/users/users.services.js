@@ -7,9 +7,9 @@ import * as jwtServices from "../../common/utils/securety/jwt.sevices.js";
 import { OAuth2Client } from "google-auth-library";
 import { provider } from "../../common/enum/enum.js";
 import {
-  deleteAssets,
   uploadFile,
   deleteFiles,
+  deleteOneFile,
 } from "../../common/utils/cloudinary.js";
 import * as SECRET from "../../../config/env.services.js";
 import {
@@ -92,12 +92,7 @@ export const signUp = async (req, res, next) => {
     });
   } catch (err) {
     // delete form drive
-    for (let key of Object.values(req.files)) {
-      for (let obj of key) {
-        const { path } = obj;
-        fs.unlinkSync(path);
-      }
-    }
+    rollingBackUploadingToDrive(req.files);
     throw new Error(err.message, { cause: 501 });
   }
 };
@@ -172,9 +167,9 @@ export const logIn = async (req, res, next) => {
 };
 
 export const getProfile = async (req, res, next) => {
-  const { fistName, lastName, email, gender, role } = req.user;
+  const { firstName, lastName, email, gender, role } = req.user;
   response(res, 201, {
-    fistName,
+    firstName,
     lastName,
     email,
     gender,
@@ -233,15 +228,27 @@ export const shareProfile = async (req, res, next) => {
 export const updateUser = async (req, res, next) => {
   const { firstName, lastName, gender, phone, age } = req.body;
   const { _id } = req.user;
-  const update = { firstName, lastName, gender, phone };
-  const newUser = await DB.findAndUpdate({
+  const decryptedPhoneNumber = phone ? encrypt(phone) : undefined;
+  const update = {
+    firstName,
+    lastName,
+    gender,
+    phone: decryptedPhoneNumber,
+    age,
+  };
+  const updatedUser = await DB.findAndUpdate({
     model: userModel,
     id: _id.toString(),
     update,
-    options: { new: true },
+    options: {
+      select: "firstName lastName gender phone age -_id",
+      returnDocument: "after",
+    },
   });
 
-  response(res, 201, { newUser });
+  updatedUser.phone = decrypt(updatedUser.phone);
+
+  response(res, 201, { updatedUser });
 };
 
 export const updatePassword = async (req, res, next) => {
@@ -271,26 +278,27 @@ export const logout = async (req, res, next) => {
     try {
       user.Credential = Date.now();
       await req.user.save();
-      await del(await MediaKeySession(get_key({ userId: req.user.userId })));
+      // await del(await MediaKeySession(get_key({ userId: req.user.userId })));
     } catch (err) {
       throw new Error("error in logging out from all dvices", { cause: 403 });
     }
   } else {
     try {
-      // const invokeToken = await DB.create({
-      //   model: invoketokensModel,
-      //   data: {
-      //     tokenId: req.decoded.jti,
-      //     userId: req.user.id.toString(),
-      //     expireAt: new Date(req.decoded.exp * 1000),
-      //   },
-      // });
-      await setValue({
-        key: revoked_key({ userId: req.user._id, jti: req.decoded.jti }),
-        value: `${req.decoded.jti}`,
-        ttl: req.decoded.exp - Math.floor(Date.now() / 1000),
+      const invokeToken = await DB.create({
+        model: invoketokensModel,
+        data: {
+          tokenId: req.decoded.jti,
+          userId: req.user.id.toString(),
+          expireAt: new Date(req.decoded.exp * 1000),
+        },
       });
+      // await setValue({
+      //   key: revoked_key({ userId: req.user._id, jti: req.decoded.jti }),
+      //   value: `${req.decoded.jti}`,
+      //   ttl: req.decoded.exp - Math.floor(Date.now() / 1000),
+      // });
     } catch (err) {
+      console.log(err);
       throw new Error("error in logging out from one dvices", { cause: 403 });
     }
     response(res, 201, { msg: "logout succeded" });
@@ -370,15 +378,16 @@ export const updateCoverPicture = async (req, res, next) => {
     const attachments = req.files;
     const attachmentsLength = attachments.length;
     const { user } = req;
+    console.log(user.coverPhoto.length);
     if (user.coverPhoto.length == 2) {
       throw new Error(
-        "you do not have storage for cover pictures in your profile",
+        "1*you do not have storage for cover pictures in your profile",
         { cause: 401 },
       );
     }
     if (user.coverPhoto.length == 1 && attachmentsLength > 1) {
       throw new Error(
-        "you do not have storage for cover pictures in your profile",
+        "2*you do not have storage for cover pictures in your profile",
         { cause: 401 },
       );
     }
@@ -407,7 +416,41 @@ export const updateCoverPicture = async (req, res, next) => {
 
     response(res, 201, { msg: "operation Succeded" });
   } catch (err) {
+    rollingBackUploadingToDrive(req.files);
     console.log(err);
-    throw new Error(`${err.msg}failed to upload cover photos`);
+    throw new Error(`${err.message} failed to upload cover photos`);
   }
 };
+
+export const deleteCoverPhotos = async (req, res, next) => {
+  try {
+    const { user } = req;
+    for (let key of user.coverPhoto[0]) {
+      // remove from drive
+      fs.unlinkSync(key.local);
+      // remove from cloud
+      deleteOneFile(key.public_id);
+    }
+    // remove from DB
+    DB.findAndUpdate({
+      model: userModel,
+      id: user.id,
+      update: {
+        coverPhoto: [],
+      },
+      option: {
+        returnDocumment: "after",
+      },
+    });
+    response(res, 201, { msg: "operation succeded" });
+  } catch (err) {
+    console.log(err);
+    throw new Error("deleting cover pictures failed", { caused: 401 });
+  }
+};
+
+function rollingBackUploadingToDrive(files) {
+  for (let key of files) {
+    fs.unlinkSync(key.path);
+  }
+}

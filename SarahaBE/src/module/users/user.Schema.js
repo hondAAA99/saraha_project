@@ -35,7 +35,7 @@ export const UserLogInSchema = Joi.object({
 
 export const UserGetProfile = Joi.object({
   headers : Joi.object({
-    Authorization: generalRuls.Authorization.required()
+    authorization: generalRuls.authorization.required()
   }).required()
 })
 
