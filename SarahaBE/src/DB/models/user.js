@@ -36,7 +36,10 @@ const userSchema = Schema(
       default: provider.system,
     },
     confirmed: {
-      type: String,
+      type: Schema.Types.Boolean,
+    },
+    twoStepVerfiction : {
+      types : Schema.Types.Boolean
     },
     role: {
       type: String,

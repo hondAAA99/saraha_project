@@ -46,8 +46,10 @@
         size: Joi.number(),
     }),
 
-    authorization: Joi.string(),
     userId: Joi.string().length(24).hex(),
 
-
+    otp : Joi.string().length(6).message({
+        'any-required' : "otp is required feild",
+        'any-length' : 'otp must be 6 digits only'
+    })
     };

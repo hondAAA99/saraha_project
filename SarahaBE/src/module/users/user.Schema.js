@@ -33,11 +33,7 @@ export const UserLogInSchema = Joi.object({
   }).required(),
 });
 
-export const UserGetProfile = Joi.object({
-  headers : Joi.object({
-    authorization: generalRuls.authorization.required()
-  }).required()
-})
+
 
 export const UserShareProfileSchema = Joi.object({
   params : {
@@ -62,3 +58,19 @@ export const UserUpdatedata = Joi.object({
     age : generalRuls.age,
   }
 }).required();
+
+export const UserConfirmMail = Joi.object({
+  email : generalRuls.email.required(), 
+  otp : generalRuls.otp.required()
+}).required()
+
+export const UserForgetPassword = Joi.object({
+  email : generalRuls.email.required(),
+  newPassword : generalRuls.password.required(),
+  otp : generalRuls.otp.required()
+}).required()
+
+export const UserLogInConfimation = Joi.object({
+  email : generalRuls.email.required(),
+  otp : generalRuls.otp.required()
+}).required()

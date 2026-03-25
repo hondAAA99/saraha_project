@@ -1,9 +1,9 @@
 import * as DB from "../../DB/DB.services.js";
-import { hash, compare } from "../../common/utils/securety/hash.securety.js";
+import { hash, compare } from "../../common/utils/secuerity/hash.securety.js";
 import userModel from "../../DB/models/user.js";
 import { create } from "../../DB/DB.services.js";
 import response from "../../common/utils/response.js";
-import * as jwtServices from "../../common/utils/securety/jwt.sevices.js";
+import * as jwtServices from "../../common/utils/secuerity/jwt.sevices.js";
 import { OAuth2Client } from "google-auth-library";
 import { provider } from "../../common/enum/enum.js";
 import {
@@ -15,11 +15,16 @@ import * as SECRET from "../../../config/env.services.js";
 import {
   decrypt,
   encrypt,
-} from "../../common/utils/securety/crypto.securety.js";
+} from "../../common/utils/secuerity/crypto.securety.js";
 import fs from "node:fs";
 import * as en from "../../common/enum/enum.js";
-import { v4 as uuidv4 } from "uuid";
 import { invoketokensModel } from "../../DB/models/revokeTokens.js";
+import * as redis from "../../DB/redis/redis.services.js";
+import {
+  generateOTP,
+  sendMail,
+} from "../../common/utils/email/email.service.js";
+import { v4 as uuidv4 } from "uuid";
 
 export const signUp = async (req, res, next) => {
   try {
@@ -31,45 +36,65 @@ export const signUp = async (req, res, next) => {
     if (emailExsits) {
       throw new Error("this email is not unique*");
     }
+
     //attachment
-    const { public_id, secure_url } = await uploadFile({
-      folder: email,
-      path: req.files.attachment[0].path,
+    // const { public_id, secure_url } = await uploadFile({
+    //   folder: email,
+    //   path: req.files.attachment[0].path,
+    // });
+
+    // //attachments
+    // const arrAttachmentsPaths = [];
+    // for (let idx of req.files.attachments) {
+    //   arrAttachmentsPaths.push(idx.path);
+    // }
+    // const arrAttachmentsPathsOnCloud = [];
+    // for (let key of arrAttachmentsPaths) {
+    //   const { secure_url, public_id } = await uploadFile({
+    //     folder: email,
+    //     path: key,
+    //   });
+    //   arrAttachmentsPathsOnCloud.push({
+    //     secure_url,
+    //     public_id,
+    //     local: key,
+    //   });
+    // }
+
+    // const profilePhoto = {
+    //   secure_url,
+    //   public_id,
+    //   local: req.files.attachment[0].path,
+    // };
+    // const coverPhoto = arrAttachmentsPathsOnCloud;
+    // const gallery = [];
+    // gallery.push({
+    //   profilePhoto,
+    //   coverPhoto,
+    // });
+
+    const otp = encrypt(generateOTP().toString());
+    await sendMail({
+      to: email,
+      html: "<h1>welcome to Saraha app",
+      text: `your otp is ${otp}`,
     });
 
-    //attachments
-    const arrAttachmentsPaths = [];
-    for (let idx of req.files.attachments) {
-      arrAttachmentsPaths.push(idx.path);
-    }
-    const arrAttachmentsPathsOnCloud = [];
-    for (let key of arrAttachmentsPaths) {
-      const { secure_url, public_id } = await uploadFile({
-        folder: email,
-        path: key,
-      });
-      arrAttachmentsPathsOnCloud.push({
-        secure_url,
-        public_id,
-        local: key,
-      });
-    }
-
-    const profilePhoto = {
-      secure_url,
-      public_id,
-      local: req.files.attachment[0].path,
-    };
-    const coverPhoto = arrAttachmentsPathsOnCloud;
-    const gallery = [];
-    gallery.push({
-      profilePhoto,
-      coverPhoto,
+    await redis.setvalue({
+      key: redis.getOtp(email),
+      value: hash(otp),
+      ttl: 60 * 3,
     });
 
-    let user = await create({
-      model: userModel,
-      data: {
+    await redis.setvalue({
+      key: redis.OTPAttempts({ email }),
+      value: 1,
+      ttl: 60 * 6,
+    });
+
+    await redis.setvalue({
+      key: redis.getUserData({ email }),
+      value : {
         userName,
         email,
         age,
@@ -82,6 +107,7 @@ export const signUp = async (req, res, next) => {
         coverPhoto,
         gallery,
       },
+      ttl: 5 * 60,
     });
 
     response(res, 201, {
@@ -92,7 +118,8 @@ export const signUp = async (req, res, next) => {
     });
   } catch (err) {
     // delete form drive
-    rollingBackUploadingToDrive(req.files);
+    console.log(err);
+    // rollingBackUploadingToDrive(req.files);
     throw new Error(err.message, { cause: 501 });
   }
 };
@@ -132,22 +159,92 @@ export const signUpWithGoogle = async (req, res, next) => {
 
 export const logIn = async (req, res, next) => {
   const { email, password } = req.body;
-  let user = await DB.find({ model: userModel, filter: { email } });
+
+  const blockedLoginTTl = await redis.ttl(await redis.blockedLogin({ email }));
+
+  if (blockedLoginTTl > 0) {
+    throw new Error(`please wait for ${blockedLoginTTl} untill the next login`);
+  }
+
+  const CachedloginAttempts = await redis.getvalue({
+    key: redis.loginAttempts({ email }),
+  });
+
+  if (!CachedloginAttempts) {
+    CachedloginAttempts = await redis.setvalue({
+      key: redis.loginAttempts({ email }),
+      value: 0,
+      ttl: 60 * 5,
+    });
+  }
+
+  await redis.incrValue({
+    key: redis.loginAttempts({ email }),
+  });
+
+  if (CachedloginAttempts > 5) {
+    await redis.setvalue({
+      key: redis.blockedLogin({ email }),
+      value: 1,
+      ttl: 60 * 5,
+    });
+    throw new Error(
+      "you have been blocked for 5min please wait untill the next login",
+      { cause: 403 },
+    );
+  }
+
+  let user = await DB.find({
+    model: userModel,
+    filter: {
+      email,
+      confirmed: {
+        $exists: true,
+      },
+    },
+  });
   if (!user) throw new Error("user does not exists", { cause: 405 });
-  const match = compare(password, user.password);
-  if (!match) throw new Error("incorrect password");
 
-  const uuid = uuidv4();
+  if (
+    !compare({
+      plainText: password,
+      hashedText: user.password,
+    })
+  ) {
+    throw new Error("invalid password", { cause: 400 });
+  }
 
+  if (user.twoStepVerfiction) {
+    const otp = generateOTP();
+    await sendMail({
+      to: email,
+      html: "<h1>welcome to sarahaApp</h1>",
+      text: `your otp is ${otp}`,
+    });
+    await redis.setvalue({
+      key: redis.getOtp(email),
+      value: hash(otp),
+      ttl: 3 * 60,
+    });
+
+    response(res, 201, { msg: "email sent" });
+  } else {
+    const { accessToken, refreshToken } = generateAccessAndRefreshTokens(user);
+
+    return response(res, 201, { accessToken, refreshToken });
+  }
+};
+
+function generateAccessAndRefreshTokens(user) {
   let accessToken = jwtServices.genToken({
     data: {
       userId: user._id.toString(),
       userRole: user.role,
-      jti: uuid,
+      jti: uuidv4(),
     },
     secret: SECRET.SECRET_USER_ACCESS_TOKEN,
     opts: {
-      expiresIn: 60 * 5 * 1000,
+      expiresIn: "5m",
     },
   });
 
@@ -155,16 +252,16 @@ export const logIn = async (req, res, next) => {
     data: {
       userId: user._id.toString(),
       userRole: user.role,
-      jti: uuid,
+      jti: uuidv4(),
     },
     secret: SECRET.SECRET_USER_REFRESH_TOKEN,
     opts: {
-      expiresIn: "10h",
+      expiresIn: "10d",
     },
   });
 
-  response(res, 201, { accessToken, refreshToken });
-};
+  return { accessToken, refreshToken };
+}
 
 export const getProfile = async (req, res, next) => {
   const { firstName, lastName, email, gender, role } = req.user;
@@ -197,7 +294,7 @@ export const getAccessToken = async (req, res, next) => {
         ? SECRET.SECRET_USER_ACCESS_TOKEN
         : SECRET.SECRET_ADMIN_ACCESS_TOKEN,
     opts: {
-      expiresIn: 60 * 5 * 1000,
+      expiresIn: "5m",
     },
   });
 
@@ -277,26 +374,28 @@ export const logout = async (req, res, next) => {
   if (flag == "all") {
     try {
       user.Credential = Date.now();
-      await req.user.save();
-      // await del(await MediaKeySession(get_key({ userId: req.user.userId })));
+      // await DB.findOneAndDelete({ model: invoketokensModel , filter : req.decoded.jti });
+      req.user.save();
+      await redis.deleteKey(redis.getUserTokens({ id: user.id }));
     } catch (err) {
       throw new Error("error in logging out from all dvices", { cause: 403 });
     }
   } else {
     try {
-      const invokeToken = await DB.create({
-        model: invoketokensModel,
-        data: {
-          tokenId: req.decoded.jti,
-          userId: req.user.id.toString(),
-          expireAt: new Date(req.decoded.exp * 1000),
-        },
-      });
-      // await setValue({
-      //   key: revoked_key({ userId: req.user._id, jti: req.decoded.jti }),
-      //   value: `${req.decoded.jti}`,
-      //   ttl: req.decoded.exp - Math.floor(Date.now() / 1000),
+      // const invokeToken = await DB.create({
+      //   model: invoketokensModel,
+      //   data: {
+      //     tokenId: req.decoded.jti,
+      //     userId: req.user.id.toString(),
+      //     expireAt: new Date(req.decoded.exp * 1000),
+      //   },
       // });
+      console.log(req.decoded.exp, Math.floor(Date.now() / 1000));
+      await redis.setvalue({
+        key: redis.getTokenName({ id: user.id, token: req.token }),
+        value: req.token,
+        ttl: req.decoded.exp - Math.floor(Date.now() / 1000),
+      });
     } catch (err) {
       console.log(err);
       throw new Error("error in logging out from one dvices", { cause: 403 });
@@ -449,8 +548,199 @@ export const deleteCoverPhotos = async (req, res, next) => {
   }
 };
 
-function rollingBackUploadingToDrive(files) {
-  for (let key of files) {
-    fs.unlinkSync(key.path);
+// function rollingBackUploadingToDrive(files) {
+//   for (let key of files) {
+//     fs.unlinkSync(key.path);
+//   }
+// }
+
+export const confirmMail = async (req, res, next) => {
+  const { email, otp } = req.body;
+  const CachedOtp = await redis.getvalue({
+    key: redis.getOtp(email),
+  });
+  if (!CachedOtp) throw new Error("otp expired", { cause: 402 });
+
+  if (!compare({ plainText: otp, hashedText: CachedOtp }))
+    throw new Error("incorrect otp", { cause: 403 });
+
+  // const confirmUser = await DB.findAndUpdate({
+  //   model: userModel,
+  //   filter: {
+  //     email,
+  //     confirmed: {
+  //       $exists: false,
+  //     },
+  //     provider: provider.system,
+  //   },
+  //   update: {
+  //     confirmed: true,
+  //   },
+  //   options: {
+  //     returnDoc: "after",
+  //   },
+  // });
+
+  const data = await redis.getvalue({ key: redis.getUserData({ email }) });
+  const user = await DB.create({
+    model: userModel,
+    data,
+  });
+
+  await redis.deleteKey(redis.getOtp(email));
+  await redis.deleteKey(redis.getUserData({ email }));
+
+  response(res, 201, { msg: "email confirmed" });
+};
+
+export const resendOtp = async (req, res, next) => {
+  const { email } = req;
+
+  const user = await DB.find({
+    model: userModel,
+    filter: {
+      email,
+      confirmed: { $exists: false },
+      provider: provider.system,
+    },
+  });
+
+  if (!user) throw new Error("user not found", { cause: 402 });
+
+  const ttl = await redis.keyTtl({
+    key: redis.getOtp,
+  });
+
+  if (ttl > 0) {
+    throw new Error(`you can resend otp key after ${ttl}`, { cause: 403 });
   }
-}
+
+  const blockedOTP = await redis.keyTtl({
+    key: redis.OTPblock({ email }),
+  });
+
+  if (blockedOTP) {
+    throw new Error("you can sent a new otp after 1 minute", { cause: 403 });
+  }
+
+  const attempts = await redis.getvalue({
+    key: redis.getvalue({ key: redis.OTPAttempts({ email }) }),
+  });
+  if (attempts > 3) {
+    await redis.setvalue({
+      key: redis.OTPblock({ email }),
+      value: 1,
+      ttl: 60,
+    });
+    throw new Error(`you cannot resend otp before 60 seconds`);
+  }
+
+  const otp = generateOTP();
+  await sendMail({
+    to: email,
+    html: "<h1>welcome to Saraha app",
+    text: `your otp is ${otp}`,
+  });
+
+  await redis.setvalue({
+    key: redis.getOtp,
+    to: hash(otp),
+    ttl: 60 * 3,
+  });
+
+  await redis.incrValue({
+    key: redis.OTPAttempts({ email }),
+  });
+
+  response(res, 201, { msg: "email sent" });
+};
+
+export const forgetPassword = async (req, res, next) => {
+  const { email, newPassword, otp } = req.body;
+  const CachedOTP = await redis.getvalue({
+    key: redis.getOtp(email),
+  });
+
+  if (
+    !compare({
+      plainText: otp,
+      hashedText: CachedOTP,
+    })
+  ) {
+    throw new Error("expired or incorrect code", { cause: 401 });
+  }
+
+  await redis.deleteKey(await redis.keys(redis.getOtp(email)));
+
+  const user = DB.findAndUpdate({
+    model: userModel,
+    filter: { email },
+    update: {
+      password: hash(newPassword),
+    },
+  });
+
+  response(res, 201, { msg: "password updated" });
+};
+
+export const enableTwoStepVerifction = async (req, res, next) => {
+  const { email, otp } = req.body;
+  const CachedOtp = await redis.getvalue({
+    key: redis.getOtp(email),
+  });
+
+  if (!CachedOtp) {
+    throw new Error("otp expired", { cause: 406 });
+  }
+
+  if (
+    !compare({
+      plainText: otp,
+      hashedText: CachedOtp,
+    })
+  ) {
+    throw new Error("invalid", { cause: 403 });
+  }
+
+  const user = await DB.findAndUpdate({
+    model: userModel,
+    filter: {
+      email,
+      confirm: { exists: true },
+      provider: provider.system,
+    },
+    update: {
+      twoStepVerfiction: true,
+    },
+  });
+
+  response(res, 201, { msg: "two step verifction enabled" });
+};
+
+export const loginConfirmation = async (req, res, next) => {
+  const { email, otp } = req.body;
+  const CachedOtp = await redis.getvalue({
+    key: redis.getOtp(email),
+  });
+
+  if (
+    !compare({
+      plainText: otp,
+      hashedText: CachedOtp,
+    })
+  ) {
+    throw new Error("invalid", { cause: 403 });
+  }
+
+  const user = DB.find({
+    model: userModel,
+    filter: {
+      email,
+      confirm: { $exists: true },
+    },
+  });
+
+  const { accessToken, refreshToken } = generateAccessAndRefreshTokens(user);
+
+  response(res, 201, { accessToken, refreshToken });
+};

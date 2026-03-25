@@ -1,16 +1,18 @@
-// import redis from 'redis'
-// import { REDIS_URI } from '../../../config/env.services.js'
+import { createClient } from "redis";
+import { REDIS_URI } from "../../../config/env.services.js";
 
-// const redisClient = redis.createClient({
-//     URI : REDIS_URI
-// })
+export const redisClient = createClient({
+  service : 'google',
+  url: REDIS_URI,
+});
 
-// export const redisConnection = async ()=> {
-// try {
-//     await redisClient.connect();
-//     console.log('connected to redis succeded')
 
-// }catch(err){
-//     throw new Error('error in redis connection',{cause : 403})
-// }
-// }
+export const checkRedisConnection = async () => {
+  try {
+
+  await redisClient.connect();
+  console.log("connected succeded to redis");
+  } catch (err){
+    console.log(err)
+  }
+};

@@ -1,8 +1,9 @@
-import { decodeUserAccesToken } from "../utils/securety/jwt.sevices.js";
+import { decodeUserAccesToken } from "../utils/secuerity/jwt.sevices.js";
 import userModel from "../../DB/models/user.js";
 import * as DB from "../../DB/DB.services.js";
 import { TOKEN_PREFIX } from "../../../config/env.services.js";
 import { invoketokensModel } from "../../DB/models/revokeTokens.js";
+import * as redis from "../../DB/redis/redis.services.js";
 
 export const authenticate = async (req, res, next) => {
   let { authorization } = req.headers;
@@ -18,26 +19,26 @@ export const authenticate = async (req, res, next) => {
 
   let user = await DB.findUserById({ model: userModel, userId });
   if (!user) throw new Error("cannot find the user", { cause: 503 });
-
-  if (user?.Credential?.getTime() > decoded.iat * 1000) {
-    throw new Error("please login again", { cause: 304 });
+  if (user.Credential && user.Credential.getTime() > decoded.iat * 1000) {
+    throw new Error("token expired", { cause: 304 });
   }
-  const TokenExists = await DB.find({
-    model: invoketokensModel,
-    filter: {
-      tokenId: jti,
-    },
+
+  const tokenExists = await redis.getvalue({
+    key: redis.getTokenName({ id: user.id, token }),
   });
-  if (TokenExists) throw new Error("invalid token*2", { cause: 404 });
 
-  // const revokeToken = await get(revoked_key({userId : decoded.userId , jti : decoded.jti}))
+  if (tokenExists) throw new Error("token expired", { cause: 502 });
 
-  // if (revokeToken){
-  //   throw new Error("invalid token revoked");
-
-  // }
+  // const TokenExists = await DB.find({
+  //   model: invoketokensModel,
+  //   filter: {
+  //     tokenId: jti,
+  //   },
+  // });
+  // if (TokenExists) throw new Error("invalid token*2", { cause: 404 });
 
   req.user = user;
   req.decoded = decoded;
+  req.token = token;
   next();
 };

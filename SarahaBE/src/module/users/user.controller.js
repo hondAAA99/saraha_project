@@ -10,7 +10,7 @@ import * as en from "../../common/enum/enum.js";
 const userRouter = Router();
 userRouter.post(
   "/signup",
-  uploadLocal({customPath: 'users' , customTypes: en.fileExt.image }).fields([
+  uploadLocal({ customPath: "users", customTypes: en.fileExt.image }).fields([
     {
       name: "attachment",
       maxCount: 1,
@@ -43,12 +43,7 @@ userRouter.patch(
   authenticate,
   user.updateUser,
 );
-userRouter.patch(
-  "/update-password",
-  validateMiddleWare(UV.UserUpdatePasswordSchema),
-  authenticate,
-  user.updatePassword,
-);
+
 userRouter.delete("/logout", authenticate, user.logout);
 
 userRouter.get(
@@ -63,7 +58,9 @@ userRouter.delete("/deleteProfilePhoto", authenticate, user.deleteProfilePhoto);
 userRouter.patch(
   "/updateProfilePicture",
   authenticate,
-  uploadLocal({ customPath: "users", customTypes: en.fileExt.image }).single("attachment"),
+  uploadLocal({ customPath: "users", customTypes: en.fileExt.image }).single(
+    "attachment",
+  ),
   user.updateProfilePicture,
 );
 
@@ -72,8 +69,40 @@ userRouter.delete("/deleteCoverPhoto", authenticate, user.deleteCoverPhotos);
 userRouter.patch(
   "/updateCoverPictures",
   authenticate,
-  uploadLocal({ customPath: 'users' ,customTypes: en.fileExt.image }).array("attachments", 2),
+  uploadLocal({ customPath: "users", customTypes: en.fileExt.image }).array(
+    "attachments",
+    2,
+  ),
   user.updateCoverPicture,
 );
+
+userRouter.get(
+  "/confirm-email",
+  validateMiddleWare(UV.UserConfirmMail),
+  user.confirmMail,
+);
+
+userRouter.get("/resend-otp", user.resendOtp);
+
+userRouter.patch(
+  "/forget-password",
+  authorization(UV.UserForgetPassword),
+  user.forgetPassword,
+);
+
+userRouter.get(
+  "/enable-two-step-verfiction",
+  authorization(UV.UserForgetPassword),
+  user.enableTwoStepVerifction,
+);
+
+userRouter.patch(
+  "/update-password",
+  validateMiddleWare(UV.UserUpdatePasswordSchema),
+  authenticate,
+  user.updatePassword,
+);
+
+userRouter.get('/login-confirmation',validateMiddleWare(UV.UserLogInConfimation),user.loginConfirmation)
 
 export default userRouter;

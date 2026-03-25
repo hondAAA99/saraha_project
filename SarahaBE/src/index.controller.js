@@ -4,13 +4,14 @@ import { DB_Connection } from "./DB/connection.js";
 import userRouter from "./module/users/user.controller.js";
 import cors from "cors";
 import { PORT, HOST } from "../config/env.services.js";
+import { checkRedisConnection } from "./DB/redis/redis.connection.js";
 
 const app = express();
 const port = PORT;
 const host = HOST;
-const bootstrap = () => {
-  DB_Connection(); 
-  // redisConnection();
+const bootstrap = async () => {
+  await DB_Connection(); 
+  await checkRedisConnection() // redisConnection();
   app.use(cors(), express.json());
 
   // app.use("/uploads", express.static("uploads")); // ******************************
