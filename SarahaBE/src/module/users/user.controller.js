@@ -26,6 +26,12 @@ userRouter.post(
   user.signUp,
 );
 
+userRouter.get(
+  "/confirm-email",
+  validateMiddleWare(UV.UserConfirmMail),
+  user.confirmMail,
+);
+
 userRouter.post("/signup/gmail", user.signUpWithGoogle);
 
 userRouter.get("/login", validateMiddleWare(UV.UserLogInSchema), user.logIn);
@@ -84,12 +90,6 @@ userRouter.patch(
   user.updateCoverPicture,
 );
 
-userRouter.get(
-  "/confirm-email",
-  validateMiddleWare(UV.UserConfirmMail),
-  user.confirmMail,
-);
-
 userRouter.get("/resend-otp", user.resendOtp);
 
 userRouter.patch(
@@ -98,23 +98,17 @@ userRouter.patch(
   user.forgetPassword,
 );
 
-userRouter.get(
-  "/enable-two-step-verfiction",
-  authorization(UV.UserForgetPassword),
-  user.enableTwoStepVerifction,
-);
+// userRouter.get(
+//   "/enable-two-step-verfiction",
+//   authorization(UV.UserForgetPassword),
+//   user.enableTwoStepVerifction,
+// );
 
 userRouter.patch(
   "/update-password",
   validateMiddleWare(UV.UserUpdatePasswordSchema),
   authenticate,
   user.updatePassword,
-);
-
-userRouter.get(
-  "/login-confirmation",
-  validateMiddleWare(UV.UserLogInConfimation),
-  user.loginConfirmation,
 );
 
 export default userRouter;

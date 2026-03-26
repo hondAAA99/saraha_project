@@ -175,22 +175,24 @@ export const signUpWithGoogle = async (req, res, next) => {
 export const logIn = async (req, res, next) => {
   const { email, password } = req.body;
 
-  (async function chechBlockedUsers() {
-    const blockedLoginTTl = await redis.ttl(
-      await redis.blockedLogin({ email }),
-    );
-
+  await (async function chechBlockedUsers() {
+    const blockedLoginTTl = await redis.keyTtl({
+      key: redis.blockedLogin({ email }),
+    });
     if (blockedLoginTTl > 0) {
       throw new Error(
         `please wait for ${blockedLoginTTl} untill the next login`,
+        { cause: 404 },
       );
     }
   })();
 
-  const CachedloginAttempts = (async function chechCachedattempts() {
-    const CachedloginAttempts = await redis.getvalue({
+  let CachedloginAttempts = await (async function chechCachedattempts() {
+    let CachedloginAttempts = await redis.getvalue({
       key: redis.loginAttempts({ email }),
     });
+
+    console.log(CachedloginAttempts);
 
     if (!CachedloginAttempts) {
       CachedloginAttempts = await redis.setvalue({
@@ -203,28 +205,25 @@ export const logIn = async (req, res, next) => {
     return CachedloginAttempts;
   })();
 
-  (async function incrmentTheNumberOfLogInAttempts(params) {
-    await redis.incrValue({
-      key: redis.loginAttempts({ email }),
-    });
-  })();
+  CachedloginAttempts =
+    await (async function incrmentTheNumberOfLogInAttempts() {
+      return await redis.incrValue({
+        key: redis.loginAttempts({ email }),
+      });
+    })();
 
-  (async function chechTheMaxNumberOfLoginAttempts(params) {
-    if (CachedloginAttempts > 5) {
+  await (async function chechTheMaxNumberOfLoginAttempts() {
+    if (CachedloginAttempts == 5) {
       await redis.setvalue({
         key: redis.blockedLogin({ email }),
         value: 1,
         ttl: 60 * 5,
       });
-      throw new Error(
-        "you have been blocked for 5min please wait untill the next login",
-        { cause: 403 },
-      );
     }
   })();
 
-  const user = (async function findUserAndChechPassword() {
-    const { user } = await findUser({
+  const user = await (async function findUserAndChechPassword() {
+    const user = await findUser({
       email,
       confirmed: {
         $exists: true,
@@ -242,29 +241,8 @@ export const logIn = async (req, res, next) => {
     }
     return user;
   })();
-
-  if (user.twoStepVerfiction == true) {
-    (async function sentloginConfirmtionMailToUser() {
-      const otp = generateOTP();
-
-      await sendMail({
-        to: email,
-        html: "<h1>welcome to sarahaApp</h1>",
-        text: `your otp is ${otp}`,
-      });
-
-      await redis.setvalue({
-        key: redis.getOtp(email),
-        value: encrypt(otp.toString()),
-        ttl: 3 * 60,
-      });
-
-      response(res, 201, { msg: "email sent" });
-    })();
-  } else {
-    const { accessToken, refreshToken } = generateAccessAndRefreshTokens(user);
-    return response(res, 201, { accessToken, refreshToken });
-  }
+  const { accessToken, refreshToken } = generateAccessAndRefreshTokens(user);
+  return response(res, 201, { accessToken, refreshToken });
 };
 
 export const getProfile = async (req, res, next) => {
@@ -649,20 +627,15 @@ export const forgetPassword = async (req, res, next) => {
     key: redis.getOtp(email),
   });
 
-  if (
-    !compare({
-      plainText: otp,
-      hashedText: CachedOTP,
-    })
-  ) {
-    throw new Error("expired or incorrect code", { cause: 401 });
+  if (!otp == decrypt(CachedOTP)) {
+    throw new Error("expired or incorrect otp", { cause: 401 });
   }
 
   await redis.deleteKey(await redis.keys(redis.getOtp(email)));
 
   const user = DB.findAndUpdate({
     model: userModel,
-    filter: { email },
+    filter: { email, confirmed: { $exists: true } },
     update: {
       password: hash(newPassword),
     },
@@ -671,64 +644,32 @@ export const forgetPassword = async (req, res, next) => {
   response(res, 201, { msg: "password updated" });
 };
 
-export const enableTwoStepVerifction = async (req, res, next) => {
-  const { email, otp } = req.body;
-  const CachedOtp = await redis.getvalue({
-    key: redis.getOtp(email),
-  });
+// *******************************
+// export const enableTwoStepVerifction = async (req, res, next) => {
+//   const { email, otp } = req.body;
+//   const CachedOtp = await redis.getvalue({
+//     key: redis.getOtp(email),
+//   });
 
-  if (!CachedOtp) {
-    throw new Error("otp expired", { cause: 406 });
-  }
+//   if (!CachedOtp) {
+//     throw new Error("otp expired", { cause: 406 });
+//   }
 
-  if (
-    !compare({
-      plainText: otp,
-      hashedText: CachedOtp,
-    })
-  ) {
-    throw new Error("invalid", { cause: 403 });
-  }
+//   if (! otp == decrypt(CachedOtp)) {
+//     throw new Error("invalid otp", { cause: 403 });
+//   }
 
-  const user = await DB.findAndUpdate({
-    model: userModel,
-    filter: {
-      email,
-      confirm: { exists: true },
-      provider: provider.system,
-    },
-    update: {
-      twoStepVerfiction: true,
-    },
-  });
+//   const user = await DB.findAndUpdate({
+//     model: userModel,
+//     filter: {
+//       email,
+//       confirm: { exists: true },
+//       provider: provider.system,
+//     },
+//     update: {
+//       twoStepVerfiction: true,
+//     },
+//   });
 
-  response(res, 201, { msg: "two step verifction enabled" });
-};
-
-export const loginConfirmation = async (req, res, next) => {
-  const { email, otp } = req.body;
-  const CachedOtp = await redis.getvalue({
-    key: redis.getOtp(email),
-  });
-
-  if (
-    !compare({
-      plainText: otp,
-      hashedText: CachedOtp,
-    })
-  ) {
-    throw new Error("invalid", { cause: 403 });
-  }
-
-  const user = DB.find({
-    model: userModel,
-    filter: {
-      email,
-      confirm: { $exists: true },
-    },
-  });
-
-  const { accessToken, refreshToken } = generateAccessAndRefreshTokens(user);
-
-  response(res, 201, { accessToken, refreshToken });
-};
+//   response(res, 201, { msg: "two step verifction enabled" });
+// };

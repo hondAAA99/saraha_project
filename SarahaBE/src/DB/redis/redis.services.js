@@ -24,15 +24,11 @@ export const OTPblock = ({ email }) => {
   return `block::${getOtp(email)}`;
 };
 
-export const incrValue = async ({ key }) => {
-  return await redisClient.incr(key);
-};
-
-export const loginAttempts = async ({ email }) => {
+export const loginAttempts = ({ email }) => {
   return `login::${email}`;
 };
 
-export const blockedLogin = async ({ email }) => {
+export const blockedLogin = ({ email }) => {
   return `blocked::login::${email}`;
 };
 
@@ -105,10 +101,13 @@ export const keyExpire = async ({ key }) => {
 };
 export const keyTtl = async ({ key }) => {
   try {
-    if (!keyExists({ key }))
-      throw new Error("the key of the cached data does not exists");
+    return await redisClient.ttl(key);
   } catch (error) {
     console.log(error);
-    throw new Error("failed to cache the date");
+    throw new Error("failed to find key ttl the date");
   }
+};
+
+export const incrValue = async ({ key }) => {
+  return await redisClient.incr(key);
 };

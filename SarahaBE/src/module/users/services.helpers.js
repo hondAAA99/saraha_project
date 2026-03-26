@@ -1,7 +1,11 @@
 import { v4 as uuidv4 } from "uuid";
+import userModel from "../../DB/models/user.js";
+import * as DB from "../../DB/DB.services.js";
+import * as jwtServices from "../../common/utils/secuerity/jwt.sevices.js";
+import * as SECRET from "../../../config/env.services.js";
 
 export const findUser = async (filter = {}) => {
-  let user = await DB.find({
+  const user = await DB.find({
     model: userModel,
     filter,
   });
