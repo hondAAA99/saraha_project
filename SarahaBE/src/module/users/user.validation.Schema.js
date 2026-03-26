@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { generalRuls } from "../../common/utils/generalRules.js";
+import { generalRuls } from "../../common/utils/validationRules.js";
 
 export const UserSignUpSchema = Joi.object({
   body: Joi.object({
@@ -23,7 +23,7 @@ export const UserSignUpSchema = Joi.object({
       .max(2)
       .items(generalRuls.files.required())
       .required(),
-  }).required(),
+  }).required()
 });
 
 export const UserLogInSchema = Joi.object({
@@ -33,44 +33,42 @@ export const UserLogInSchema = Joi.object({
   }).required(),
 });
 
-
-
 export const UserShareProfileSchema = Joi.object({
-  params : {
-    userId : generalRuls.userId.required(),
-  }
-})
+  params: {
+    userId: generalRuls.userId.required(),
+  },
+});
 
 export const UserUpdatePasswordSchema = Joi.object({
-  body : {
-    oldPassword : generalRuls.password.required(),
-    newPassword : generalRuls.password.required(),
-    cNewPassword : generalRuls.password.valid(Joi.ref('newPassword')).required()
-  }
-}).required()
+  body: {
+    oldPassword: generalRuls.password.required(),
+    newPassword: generalRuls.password.required(),
+    cNewPassword: generalRuls.password.valid(Joi.ref("newPassword")).required(),
+  },
+}).required();
 
 export const UserUpdatedata = Joi.object({
-  body : {
-    lastName :generalRuls.userName,
-    firstName :generalRuls.userName,
-    phone : generalRuls.phone,
-    gender : generalRuls.gender,
-    age : generalRuls.age,
-  }
+  body: {
+    lastName: generalRuls.userName,
+    firstName: generalRuls.userName,
+    phone: generalRuls.phone,
+    gender: generalRuls.gender,
+    age: generalRuls.age,
+  },
 }).required();
 
 export const UserConfirmMail = Joi.object({
-  email : generalRuls.email.required(), 
-  otp : generalRuls.otp.required()
-}).required()
+  email: generalRuls.email,
+  otp: generalRuls.otp,
+}).required();
 
 export const UserForgetPassword = Joi.object({
-  email : generalRuls.email.required(),
-  newPassword : generalRuls.password.required(),
-  otp : generalRuls.otp.required()
-}).required()
+  email: generalRuls.email.required(),
+  newPassword: generalRuls.password.required(),
+  otp: generalRuls.otp.required(),
+}).required();
 
 export const UserLogInConfimation = Joi.object({
-  email : generalRuls.email.required(),
-  otp : generalRuls.otp.required()
-}).required()
+  email: generalRuls.email.required(),
+  otp: generalRuls.otp.required(),
+}).required();

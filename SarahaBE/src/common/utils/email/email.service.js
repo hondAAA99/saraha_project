@@ -1,15 +1,16 @@
 import { mailTransporter } from "./email.config.js";
 
-export const sendMail = async ({ to, html, text }) => {
+export const sendEMail = async ({ to, html, text, subject }) => {
+  console.log(text);
   return await mailTransporter.sendMail({
     from: "mohanaddata4@gmail.com",
     to,
-    html,
     text,
+    subject,
+    html,
   });
 };
 
-
-export const generateOTP = ()=>{
-    return Math.random()*9000000
-}
+export const generateOTP = () => {
+  return Number.parseInt(Math.random() * 9000000);
+};

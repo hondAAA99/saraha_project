@@ -3,14 +3,15 @@ import * as user from "./users.services.js";
 import { authenticate } from "../../common/middleWare/authentication.js";
 import { authorization } from "../../common/middleWare/authorization.js";
 import { validateMiddleWare } from "../../common/middleWare/validation.js";
-import * as UV from "./user.Schema.js";
+import * as UV from "./user.validation.Schema.js";
 import { uploadHost, uploadLocal } from "../../common/middleWare/multer.js";
-import * as en from "../../common/enum/enum.js";
-
+import role from "../../common/enum/role.js";
+import fileExt from "../../common/enum/fileExt.js";
+import { checkEmail } from "../../common/middleWare/checkEmail.js";
 const userRouter = Router();
 userRouter.post(
   "/signup",
-  uploadLocal({ customPath: "users", customTypes: en.fileExt.image }).fields([
+  uploadLocal({ customPath: "users", customTypes: fileExt.image }).fields([
     {
       name: "attachment",
       maxCount: 1,
@@ -21,22 +22,29 @@ userRouter.post(
     },
   ]),
   validateMiddleWare(UV.UserSignUpSchema),
+  checkEmail,
   user.signUp,
 );
+
 userRouter.post("/signup/gmail", user.signUpWithGoogle);
+
 userRouter.get("/login", validateMiddleWare(UV.UserLogInSchema), user.logIn);
+
 userRouter.get("/token", user.getAccessToken);
+
 userRouter.get(
   "/getProfile",
   authenticate,
-  authorization([en.role.user, en.role.admin]),
+  authorization([role.user, role.admin]),
   user.getProfile,
 );
+
 userRouter.get(
   "/share-profile/:userId",
   validateMiddleWare(UV.UserShareProfileSchema),
   user.shareProfile,
 );
+
 userRouter.patch(
   "/update-user",
   validateMiddleWare(UV.UserGetProfile),
@@ -49,7 +57,7 @@ userRouter.delete("/logout", authenticate, user.logout);
 userRouter.get(
   "/count-search/:userId",
   authenticate,
-  authorization([en.role.admin]),
+  authorization([role.admin]),
   user.countSearch,
 );
 
@@ -58,7 +66,7 @@ userRouter.delete("/deleteProfilePhoto", authenticate, user.deleteProfilePhoto);
 userRouter.patch(
   "/updateProfilePicture",
   authenticate,
-  uploadLocal({ customPath: "users", customTypes: en.fileExt.image }).single(
+  uploadLocal({ customPath: "users", customTypes: fileExt.image }).single(
     "attachment",
   ),
   user.updateProfilePicture,
@@ -69,7 +77,7 @@ userRouter.delete("/deleteCoverPhoto", authenticate, user.deleteCoverPhotos);
 userRouter.patch(
   "/updateCoverPictures",
   authenticate,
-  uploadLocal({ customPath: "users", customTypes: en.fileExt.image }).array(
+  uploadLocal({ customPath: "users", customTypes: fileExt.image }).array(
     "attachments",
     2,
   ),
@@ -103,6 +111,10 @@ userRouter.patch(
   user.updatePassword,
 );
 
-userRouter.get('/login-confirmation',validateMiddleWare(UV.UserLogInConfimation),user.loginConfirmation)
+userRouter.get(
+  "/login-confirmation",
+  validateMiddleWare(UV.UserLogInConfimation),
+  user.loginConfirmation,
+);
 
 export default userRouter;

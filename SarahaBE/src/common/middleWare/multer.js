@@ -25,7 +25,8 @@ export const uploadLocal = ({
     }
     cb(null, true);
   }
-  return multer({ storage: storage, fileFilter });
+
+  return multer({ storage , fileFilter });
 };
 
 export const uploadHost = ({ customTypes = [] } = {}) => {

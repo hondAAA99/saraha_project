@@ -5,6 +5,6 @@ export function hash(data){
     return hashSync(data,SALT)
 }
 
-export function compare(plainText, hashedText) {  
+export function compare({plainText, hashedText}) {  
   return compareSync(plainText, hashedText);
 }

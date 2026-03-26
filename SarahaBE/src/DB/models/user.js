@@ -1,6 +1,7 @@
 import mongoose, { Schema, model } from "mongoose";
-import { provider, gender, role } from "../../common/enum/enum.js";
-
+import gender from "../../common/enum/gender.js";
+import role from "../../common/enum/role.js";
+import provider from "../../common/enum/provider.js";
 const userSchema = Schema(
   {
     firstName: {
@@ -38,8 +39,8 @@ const userSchema = Schema(
     confirmed: {
       type: Schema.Types.Boolean,
     },
-    twoStepVerfiction : {
-      types : Schema.Types.Boolean
+    twoStepVerfiction: {
+      types: Schema.Types.Boolean,
     },
     role: {
       type: String,
@@ -60,7 +61,7 @@ const userSchema = Schema(
     },
     countSearch: {
       type: Number,
-      default : 0,
+      default: 0,
     },
   },
   {

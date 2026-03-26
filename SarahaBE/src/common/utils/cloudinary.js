@@ -4,6 +4,7 @@ import {
   CLOUDINARY_API_SECRET,
   CLOUDINARY_CLOUD_NAME,
 } from "../../../config/env.services.js";
+
 cloudinary.config({
   cloud_name: CLOUDINARY_CLOUD_NAME,
   api_key: CLOUDINARY_API_KEY,
@@ -29,7 +30,7 @@ export const deleteFiles = async(files_ids = [])=>{
       await cloudinary.uploader.destroy(file_id);
     }
 
-    return 'done';b
+    return 'done';
 };
 
 export const deleteAssets = async(files_ids = [])=>{
