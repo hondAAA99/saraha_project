@@ -18,6 +18,7 @@ import fs from "node:fs";
 import role from "../../common/enum/role.js";
 import provider from "../../common/enum/provider.js";
 import * as redis from "../../DB/redis/redis.services.js";
+import { cacheSubject } from "../../common/enum/cacheSubject.js";
 import {
   generateOTP,
   sendEMail,
@@ -28,19 +29,40 @@ import {
   deleteUploadedCoverAndProfilePicturesInDrive,
   sendEmail,
 } from "./services.helpers.js";
+import { v4 as uuidv4 } from "uuid";
 import { emailEnum } from "../../common/enum/emailEnum.js";
-import { emailTemplate } from "../../common/utils/email/emailTemplate.js";
+import jwt from "jsonwebtoken";
 
 export const signUp = async (req, res, next) => {
   const { userName, email, age, gender, phone, provider, password, role } =
     req.body;
 
-  let profilePhoto = null,
-    gallery = null,
-    arrAttachmentsPathsOnCloud = null;
+  let profilePhoto = {},
+    coverPhoto = [],
+    gallery = [];
 
   try {
     sendEmail({ email, subject: emailEnum.confirmMail });
+
+    (async () => {
+      await redis.setvalue({
+        key: redis.cacheKey({ subject: cacheSubject.userData, filter: email }),
+        value: {
+          userName,
+          email,
+          age,
+          gender,
+          provider,
+          role,
+          phone: encrypt(phone),
+          password: hash(password),
+          profilePhoto: [profilePhoto],
+          coverPhoto,
+          gallery,
+        },
+        ttl: 5 * 60,
+      });
+    })();
 
     const { public_id, secure_url, local, arrAttachmentsPathsOnCloud } =
       await (async function uploadProfileAndCoverPictures() {
@@ -83,34 +105,16 @@ export const signUp = async (req, res, next) => {
     gallery = [
       {
         profilePhoto: profilePhoto,
-        coverPhoto: coverPhoto,
+        coverPhoto,
       },
-    ](async function cacheUserData() {
-      await redis.setvalue({
-        key: redis.getUserData({ email }),
-        value: {
-          userName,
-          email,
-          age,
-          gender,
-          provider,
-          role,
-          phone: encrypt(phone),
-          password: hash(password),
-          profilePhoto: [profilePhoto],
-          coverPhoto,
-          gallery,
-        },
-        ttl: 10 * 60,
-      });
-    })();
+    ];
+
     response(res, 201, {
       msg: "please confirm your email",
     });
   } catch (err) {
-    fs.unlinkSync(profilePhoto?.local);
-    deleteUploadedCoverAndProfilePicturesInDrive(arrAttachmentsPathsOnCloud);
-    throw new Error(err.message, { cause: 501 });
+    deleteUploadedCoverAndProfilePicturesInDrive(gallery);
+    throw new Error(err.stack, { cause: 501 });
   }
 };
 
@@ -152,7 +156,10 @@ export const logIn = async (req, res, next) => {
 
   await (async function chechBlockedUsers() {
     const blockedLoginTTl = await redis.keyTtl({
-      key: redis.blockedLogin({ email }),
+      key: redis.cacheKey({
+        subject: cacheSubject.blockedLogin,
+        filter: email,
+      }),
     });
     if (blockedLoginTTl > 0) {
       throw new Error(
@@ -164,12 +171,18 @@ export const logIn = async (req, res, next) => {
 
   let CachedloginAttempts = await (async function chechCachedattempts() {
     let CachedloginAttempts = await redis.getvalue({
-      key: redis.loginAttempts({ email }),
+      key: redis.cacheKey({
+        subject: cacheSubject.loginAttempts,
+        filter: email,
+      }),
     });
 
     if (!CachedloginAttempts) {
       CachedloginAttempts = await redis.setvalue({
-        key: redis.loginAttempts({ email }),
+        key: redis.cacheKey({
+          subject: cacheSubject.loginAttempts,
+          filter: email,
+        }),
         value: 0,
         ttl: 60 * 5,
       });
@@ -181,14 +194,20 @@ export const logIn = async (req, res, next) => {
   CachedloginAttempts =
     await (async function incrmentTheNumberOfLogInAttempts() {
       return await redis.incrValue({
-        key: redis.loginAttempts({ email }),
+        key: redis.cacheKey({
+          subject: cacheSubject.loginAttempts,
+          filter: email,
+        }),
       });
     })();
 
   await (async function chechTheMaxNumberOfLoginAttempts() {
     if (CachedloginAttempts == 5) {
       await redis.setvalue({
-        key: redis.blockedLogin({ email }),
+        key: redis.cacheKey({
+          subject: cacheSubject.blockedLogin,
+          filter: email,
+        }),
         value: 1,
         ttl: 60 * 5,
       });
@@ -334,7 +353,9 @@ export const logout = async (req, res, next) => {
       user.Credential = Date.now();
       // await DB.findOneAndDelete({ model: invoketokensModel , filter : req.decoded.jti });
       req.user.save();
-      await redis.deleteKey(redis.getUserTokens({ id: user.id }));
+      await redis.deleteKey(
+        redis.cacheKey({ subject: cacheSubject.revokeToken, filter: user.id }),
+      );
     } catch (err) {
       throw new Error("error in logging out from all dvices", { cause: 403 });
     }
@@ -349,7 +370,10 @@ export const logout = async (req, res, next) => {
       //   },
       // });
       await redis.setvalue({
-        key: redis.getTokenName({ id: user.id, token: req.token }),
+        key: redis.cacheKey({
+          subject: cacheSubject.revokeToken,
+          filter: user.id,
+        }),
         value: req.token,
         ttl: req.decoded.exp - Math.floor(Date.now() / 1000),
       });
@@ -504,7 +528,10 @@ export const confirmMail = async (req, res, next) => {
   const { email, otp } = req.body;
 
   const CachedOtp = await redis.getvalue({
-    key: redis.getOtp({ email, subject: emailEnum.confirmMail }),
+    key: redis.cacheKey({
+      subject: cacheSubject.otp,
+      filter: `${email}::${emailEnum.confirmMail}`,
+    }),
   });
   if (!CachedOtp) throw new Error("otp expired", { cause: 402 });
 
@@ -512,17 +539,20 @@ export const confirmMail = async (req, res, next) => {
     throw new Error("incorrect otp", { cause: 403 });
   }
 
-  const data = await redis.getvalue({ key: redis.getUserData({ email }) });
+  const data = await redis.getvalue({
+    key: redis.cacheKey({ subject: cacheSubject.userData, filter: email }),
+  });
   data.confirmed = true;
   const user = await DB.create({
     model: userModel,
     data,
   });
 
-  await redis.deleteKey(redis.getOtp(email));
-  await redis.deleteKey(redis.OTPAttempts({ email }));
-  await redis.deleteKey(redis.getUserData({ email }));
-
+  await redis.deleteKey([
+    redis.cacheKey({ filter: email, subject: cacheSubject.otp }),
+    redis.cacheKey({ filter: email, subject: cacheSubject.otpAttempts }),
+    redis.cacheKey({ filter: email, subject: cacheSubject.userData }),
+  ]);
   response(res, 201, { msg: "email confirmed" });
 };
 
@@ -613,3 +643,83 @@ export const resetPassword = async (req, res, next) => {
 
 //   response(res, 201, { msg: "two step verifction enabled" });
 // };
+
+export const genOneTimeAccessLink = async (req, res, next) => {
+  const { email } = req.body;
+  if (!email) {
+    throw new Error("please make sure to send the email information");
+  }
+  const user = await DB.find({
+    model: userModel,
+    filter: { email },
+  });
+  if (!user) throw new Error("user does not exists", { cause: 400 });
+  const accessToken = jwtServices.genToken({
+    data: {
+      userId: user.id,
+      email: user.email,
+      jti: uuidv4(),
+    },
+    secret: SECRET.MAGIC_LINK_SECRET,
+    opts: {
+      expiresIn: "10m",
+    },
+  });
+  const magicLink = `http://${SECRET.HOST}:${SECRET.PORT}/users/validateMagicLinkAndPassword/${accessToken}`;
+  await redis.setvalue({
+    key: redis.cacheKey({ filter: email, subject: emailEnum.magicLink }),
+    value: accessToken,
+    ttl: 60 * 5,
+  });
+  await sendEMail({
+    to: email,
+    subject: emailEnum.OneTimeAccessLink,
+    text: magicLink,
+  });
+  response(res, 201, { msg: "email sent" });
+};
+
+export const validateMagicLinkAndPassword = async (req, res, next) => {
+  const { accessToken } = req.params;
+  const { password } = req.body;
+  const decoded = jwt.verify(accessToken, SECRET.MAGIC_LINK_SECRET);
+
+  const user = await DB.findUserById({
+    model: userModel,
+    userId: decoded.userId,
+  });
+
+  if (!user) throw new Error("user not exsits", { cause: 402 });
+
+  let cachedToken = await redis.getvalue({
+    key: redis.cacheKey({ filter: user.email, subject: emailEnum.magicLink }),
+  });
+
+  if (!cachedToken) throw new Error("token expired", { cause: 403 });
+
+  const cachedTokenDecoded = jwt.verify(
+    cachedToken,
+    SECRET.MAGIC_LINK_SECRET,
+    (err, decoded) => {
+      if (err) throw new Error("token is not valid or expired", { cause: 404 });
+      return decoded;
+    },
+  );
+
+  if (cachedTokenDecoded.userId != decoded.userId)
+    throw new Error("access denied", { cause: 304 });
+
+  await DB.findByIdAndUpdate({
+    model: userModel,
+    id: user.id,
+    update: {
+      password: hash(password),
+    },
+    options: {
+      returnDocument: "after",
+    },
+  });
+
+
+  response(res, 201, { msg: "password updated" });
+};

@@ -29,3 +29,4 @@ export const REDIS_URI = process.env.REDIS_URI;
 export const APP_PASSWORDS = process.env.APP_PASSWORDS;
 export const APP_USER = process.env.APP_USER;
 export const WHITE_LIST = process.env.WHITE_LIST;
+export const MAGIC_LINK_SECRET = process.env.MAGIC_LINK_SECRET;

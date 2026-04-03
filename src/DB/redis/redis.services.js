@@ -1,35 +1,7 @@
 import { redisClient } from "./redis.connection.js";
 
-export const getUserData = ({ email }) => {
-  return `user::data::${email}`;
-};
-
-export const getTokenName = ({ id }) => {
-  return `revokeToken::${id}`;
-};
-
-export const getUserTokens = ({ id }) => {
-  return `revokeToken::${id}`;
-};
-
-export const getOtp = ({ email, subject }) => {
-  return `otp::${email}::${subject}`;
-};
-
-export const OTPAttempts = ({ email }) => {
-  return `otpAttempts::${email}`;
-};
-
-export const OTPblock = ({ email }) => {
-  return `block::${email}`;
-};
-
-export const loginAttempts = ({ email }) => {
-  return `login::${email}`;
-};
-
-export const blockedLogin = ({ email }) => {
-  return `blocked::login::${email}`;
+export const cacheKey = ({ filter, subject }) => {
+  return `${subject}::${filter}`;
 };
 
 export const setvalue = async ({ key, value, ttl }) => {
@@ -37,7 +9,7 @@ export const setvalue = async ({ key, value, ttl }) => {
     value = typeof value == "string" ? value : JSON.stringify(value, null, 2);
     return ttl
       ? await redisClient.set(key, value, { EX: ttl })
-      : await redisClient.set(key, value);
+      : await redisClient.set(key, value, { EX: 3 * 60 });
   } catch (error) {
     throw new Error("failed to cache the date");
   }
@@ -67,15 +39,14 @@ export const deleteKey = async (key) => {
 
     return await redisClient.del(await keys(key));
   } catch (error) {
-    throw new Error("failed to delete the date");
+    throw new Error("failed to delete the data");
   }
 };
 
 export const keyExists = async (key) => {
   try {
     return await redisClient.exists(key);
-  } catch (error) {
-  }
+  } catch (error) {}
 };
 export const keys = async (pattern) => {
   try {

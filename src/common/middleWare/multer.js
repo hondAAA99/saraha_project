@@ -1,13 +1,19 @@
 import multer from "multer";
 import fs from "fs";
+import { multerFilePath } from "../enum/multerFilePaths.js";
 
 export const uploadLocal = ({
-  customPath = "general",
+  customPath = multerFilePath.general,
   customTypes = [],
 } = {}) => {
+  const fullPath = () => {
+    if (customPath == multerFilePath.general ) return `uploads/${customPath}`;
+    else if (customPath == multerFilePath.messages)
+      return `uploads/${customPath}/${req.body.userId}`;
+    else return `uploads/${multerFilePath.users}/${req.body.email ?? req.user.email}`;
+  };
   const storage = multer.diskStorage({
     destination: (req, file, cb) => {
-      const fullPath = `uploads/${customPath}/${req.body.email ?? req.user.email}`;
       if (!fs.existsSync(fullPath)) {
         fs.mkdirSync(`${fullPath}`, { recursive: true });
       }
@@ -26,7 +32,7 @@ export const uploadLocal = ({
     cb(null, true);
   }
 
-  return multer({ storage , fileFilter });
+  return multer({ storage, fileFilter });
 };
 
 export const uploadHost = ({ customTypes = [] } = {}) => {

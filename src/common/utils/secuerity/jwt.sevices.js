@@ -11,11 +11,6 @@ export const decodeUserAccesToken = (token) => {
   return verify;
 };
 
-export const decodeAdminAccesToken = (token) => {
-  const verify = jwt.verify(token, SECRET.SECRET_ADMIN_ACCESS_TOKEN);
-  return verify;
-};
-
 export const decodeUserRefreshToken = (token) => {
   const verify = jwt.verify(token, SECRET.SECRET_USER_REFRESH_TOKEN);
   return verify;

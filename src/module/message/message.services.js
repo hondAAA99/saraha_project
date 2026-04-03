@@ -5,22 +5,22 @@ import response from "../../common/utils/successResponse/response.js";
 
 export const sendMessage = async (req, res, next) => {
   const { content, userId } = req.body;
-  const { attachments } = req.files;
+  const attachments = req.files?.attachments;
   const user = await DB.findUserById({
     model: userModel,
     userId,
   });
-
   if (!user) {
     throw new Error("user in not exists", { cause: 404 });
   }
-
   const arr_attachments = [];
-  if (attachments.length > 0) {
-    for (let idx of attachments[0]) {
-      arr_attachments.push({
-        local: idx.path,
-      });
+  if (attachments) {
+    if (attachments.length > 0) {
+      for (let idx of attachments[0]) {
+        arr_attachments.push({
+          local: idx.path,
+        });
+      }
     }
   }
 
@@ -40,9 +40,10 @@ export const getMessage = async (req, res, next) => {
   const { messageId } = req.params;
   const { _id } = req.user;
 
-  const message = DB.find({
+  const message = await DB.find({
     model: messageModel,
     filter: { userId: _id, _id: messageId },
+    option: { select: "content" },
   });
   if (!message) {
     throw new Error("message not found", { cause: 403 });
@@ -54,9 +55,10 @@ export const getMessage = async (req, res, next) => {
 export const getAllMessages = async (req, res, next) => {
   const { _id } = req.user;
 
-  const messages = DB.findAll({
+  const messages = await DB.findAll({
     model: messageModel,
     filter: { userId: _id },
+    option: { select: "content" },
   });
 
   response(res, 201, { messages });

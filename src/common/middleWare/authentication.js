@@ -4,9 +4,10 @@ import * as DB from "../../DB/DB.services.js";
 import { TOKEN_PREFIX } from "../../../config/config.services.js";
 import { invoketokensModel } from "../../DB/models/revokeTokens.js";
 import * as redis from "../../DB/redis/redis.services.js";
+import { cacheSubject } from "../../common/enum/cacheSubject.js";
 
 export const authenticate = async (req, res, next) => {
-  let { authorization } = req.headers;
+  let authorization = req.headers.authorization || req.params.accessToken;
 
   let [prefix, token] = authorization.split(" ");
 
@@ -24,7 +25,7 @@ export const authenticate = async (req, res, next) => {
   }
 
   const tokenExists = await redis.getvalue({
-    key: redis.getTokenName({ id: user.id, token }),
+    key: redis.cacheKey({ subject: cacheSubject.revokeToken, filter: user.id }),
   });
 
   if (tokenExists) throw new Error("token expired", { cause: 502 });

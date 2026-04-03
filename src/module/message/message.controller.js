@@ -2,31 +2,28 @@ import { Router } from "express";
 import { uploadLocal } from "../../common/middleWare/multer.js";
 import fileExt from "../../common/enum/fileExt.js";
 import { validateMiddleWare } from "../../common/middleWare/validation.js";
-import { sendMessageSchema } from "./messages.schema.js";
+import { sendMessageSchema, getAllMessagesShema } from "./messages.schema.js";
 import { getAllMessages, getMessage, sendMessage } from "./message.services.js";
 import { authenticate } from "../../common/middleWare/authentication.js";
+import { checkEmail } from "../../common/middleWare/checkEmail.js";
+import { multerFilePath } from "../../common/enum/multerFilePaths.js";
 
 export const messageRouter = Router();
+messageRouter.get("/", authenticate, getAllMessages);
 
 messageRouter.post(
   "/send-message",
-  uploadLocal({ customPath: "messages", customTypes: fileExt.image }).array(
-    "attachments",
-    3,
-  ),
+  uploadLocal({
+    customPath: multerFilePath.messages,
+    customTypes: fileExt.image,
+  }).array("attachments", 3),
   validateMiddleWare(sendMessageSchema),
   sendMessage,
 );
 
-messageRouter.post(
-  "/get-messages",
+messageRouter.get(
+  "/get-message/:messageId",
   authenticate,
-  validateMiddleWare(sendMessageSchema),
+  validateMiddleWare(getAllMessagesShema),
   getMessage,
-);
-
-messageRouter.post(
-  "/get-messages",
-  authenticate,
-  getAllMessages,
 );

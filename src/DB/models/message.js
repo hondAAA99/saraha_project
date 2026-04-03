@@ -2,12 +2,12 @@ import mongoose, { model, Schema } from "mongoose";
 
 const messageSchema = Schema(
   {
-    title: {
+    content: {
       type: String,
       required: true,
     },
     attachments: {
-      type: String,
+      type: Array,
       required: true,
     },
     userId: { type: Schema.Types.ObjectId, required: true, ref: "users" },

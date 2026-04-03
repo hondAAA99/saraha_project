@@ -98,13 +98,19 @@ userRouter.get("/resend-otp", user.resendOtp);
 
 userRouter.patch(
   "/forget-password",
-  authorization(UV.UserForgetPassword),
+  validateMiddleWare(UV.UserForgetPassword),
   user.forgetPassword,
+);
+
+userRouter.patch(
+  "/reset-password",
+  validateMiddleWare(UV.UserReSetPassword),
+  user.resetPassword,
 );
 
 // userRouter.get(
 //   "/enable-two-step-verfiction",
-//   authorization(UV.UserForgetPassword),
+//   validateMiddleWare(UV.UserForgetPassword),
 //   user.enableTwoStepVerifction,
 // );
 
@@ -113,6 +119,14 @@ userRouter.patch(
   validateMiddleWare(UV.UserUpdatePasswordSchema),
   authenticate,
   user.updatePassword,
+);
+
+userRouter.get("/one-time-link", user.genOneTimeAccessLink);
+
+userRouter.get(
+  "/validateMagicLinkAndPassword/:accessToken",
+  validateMiddleWare(UV.userForgetPasswordWithMagicLinkSchema),
+  user.validateMagicLinkAndPassword,
 );
 
 export default userRouter;

@@ -1,12 +1,13 @@
+
 export const create = async ({ model, data, options } = {}) => {
   return await model.create(data);
 };
 export const find = async ({ model, filter = {}, option = {} }) => {
-  return await model.findOne(filter, option);
+  return await model.findOne(filter,option);
 };
 
 export const findUserById = async ({ model, userId, options = {} } = {}) => {
-  return await model.findById(userId, options.select);
+  return await model.findById(userId, options?.select);
 };
 
 export const findByIdAndUpdate = async ({ model, id, update, options }) => {
@@ -26,5 +27,5 @@ export const createIndex = async ({ model, Date }) => {
 };
 
 export const findAll = async ({model ,filter , option})=>{
-  return await model.find(filter)
+  return await model.find(filter).select(option.select)
 }

@@ -10,6 +10,8 @@ import { emailEnum } from "../../common/enum/emailEnum.js";
 import { eventEmitter } from "../../common/utils/email/email.event.js";
 import { hash } from "../../common/utils/secuerity/hash.securety.js";
 import { generateOTP } from "../../common/utils/email/email.service.js";
+import { cacheSubject } from "../../common/enum/cacheSubject.js";
+import { unlinkSync } from "node:fs";
 export const findUser = async (filter = {}) => {
   const user = await DB.find({
     model: userModel,
@@ -24,7 +26,7 @@ export function generateAccessAndRefreshTokens(user) {
     data: {
       userId: user._id.toString(),
       userRole: user.role,
-      jti: uuidv4(),
+      jti: uuidv4()
     },
     secret: SECRET.SECRET_USER_ACCESS_TOKEN,
     opts: {
@@ -47,31 +49,41 @@ export function generateAccessAndRefreshTokens(user) {
   return { accessToken, refreshToken };
 }
 
-export function deleteUploadedCoverAndProfilePicturesInDrive(files = []) {
-  for (const key of files) {
-    fs.unlinkSync(key.local);
+export function deleteUploadedCoverAndProfilePicturesInDrive(gallery) {
+  unlinkSync(gallery[0]?.profilePhoto?.local);
+  for (const key of gallery[0]?.coverPhoto) {
+    unlinkSync(key.local);
   }
 }
 
 export async function sendEmail({ email, subject }) {
-  const blockedOTP = await redis.keyTtl({
-    key: redis.OTPblock({ email }),
+  const blockedOTP = await redis.getvalue({
+    key: redis.cacheKey({ subject: cacheSubject.otpBlock, filter: email }),
   });
-
   if (blockedOTP > 0) {
-    throw new Error("you can sent a new otp after 1 minute", { cause: 403 });
+    throw new Error("your requests being blocked for 1 minute please wait", {
+      cause: 403,
+    });
   }
 
   const attempts = await redis.getvalue({
-    key: redis.OTPAttempts({ email }),
+    key: redis.cacheKey({ subject: cacheSubject.otpAttempts, filter: email }),
   });
+  if (!attempts) {
+    await redis.setvalue({
+      key: redis.cacheKey({ subject: cacheSubject.otpAttempts, filter: email }),
+      value: 0,
+      ttl: 60 * 5,
+    });
+  }
+
   if (attempts > 3) {
     await redis.setvalue({
-      key: redis.OTPblock({ email }),
+      key: redis.cacheKey({ subject: cacheSubject.otpBlock, filter: email }),
       value: 1,
-      ttl: 60,
+      ttl: 60 * 5,
     });
-    throw new Error(`you cannot resend otp before 60 seconds`);
+    return new Error(`you cannot resend otp before 60 seconds`);
   }
 
   eventEmitter.emit(emailEnum.sendEmail, async () => {
@@ -83,13 +95,16 @@ export async function sendEmail({ email, subject }) {
     });
 
     await redis.setvalue({
-      key: redis.getOtp({ email, subject }),
+      key: redis.cacheKey({
+        subject: cacheSubject.otp,
+        filter: `${email}::${subject}`,
+      }),
       value: hash(otp),
-      ttl: 60 * 3,
+      ttl: 60 * 5,
     });
 
     await redis.incrValue({
-      key: redis.OTPAttempts({ email }),
+      key: redis.cacheKey({ subject: cacheSubject.otpAttempts, filter: email }),
     });
   });
 }

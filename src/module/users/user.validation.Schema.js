@@ -23,7 +23,7 @@ export const UserSignUpSchema = Joi.object({
       .max(2)
       .items(generalRuls.files.required())
       .required(),
-  }).required()
+  }).required(),
 });
 
 export const UserLogInSchema = Joi.object({
@@ -71,4 +71,17 @@ export const UserForgetPassword = Joi.object({
 export const UserLogInConfimation = Joi.object({
   email: generalRuls.email.required(),
   otp: generalRuls.otp.required(),
+}).required();
+
+export const UserReSetPassword = Joi.object({
+  email: generalRuls.email.required(),
+  password: generalRuls.password.required(),
+  otp: generalRuls.otp.required(),
+}).required();
+
+export const userForgetPasswordWithMagicLinkSchema = Joi.object({
+  body: Joi.object({
+    password: generalRuls.password.required(),
+    cPassword: generalRuls.cpassword.required(),
+  }),
 }).required();
