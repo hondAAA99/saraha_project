@@ -10,5 +10,5 @@ DB_Connection()
     console.log(`connected to DB`);
   })
   .catch((e) => {
-    throw new Error({ message: e.Error, stack: e.stack });
+    throw new Error("error when connecting to database", { cause: 501 });
   });
