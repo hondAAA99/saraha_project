@@ -1,9 +1,8 @@
-
 export const create = async ({ model, data, options } = {}) => {
   return await model.create(data);
 };
 export const find = async ({ model, filter = {}, option = {} }) => {
-  return await model.findOne(filter,option);
+  return await model.findOne(filter, option);
 };
 
 export const findUserById = async ({ model, userId, options = {} } = {}) => {
@@ -26,6 +25,10 @@ export const createIndex = async ({ model, Date }) => {
   return await model.index({ createdAt: 1 }, { expireAfterSeconds: Date });
 };
 
-export const findAll = async ({model ,filter , option})=>{
-  return await model.find(filter).select(option.select)
-}
+export const findAll = async ({ model, filter, option }) => {
+  return await model.find(filter).select(option.select);
+};
+
+export const deleteMany = async ({ model, filter, option }) => {
+  return await model.deleteMany(filter);
+};

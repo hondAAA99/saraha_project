@@ -8,6 +8,7 @@ import { corsOptions } from "./common/middleWare/corsOptions..js";
 import { checkRedisConnection } from "./DB/redis/redis.connection.js";
 import helmet from "helmet";
 import { limiter } from "./common/middleWare/rate-limit.js";
+import { cronJobDeleteUnconfirmedUsers } from "./common/utils/cronJob.js";
 const app = express({ strict: true, mergeParams: true, caseSensitive: true });
 const port = PORT;
 const host = HOST;
@@ -15,6 +16,7 @@ const host = HOST;
 const bootstrap = async () => {
   await DB_Connection();
   await checkRedisConnection();
+  cronJobDeleteUnconfirmedUsers();
   app.use(cors(corsOptions), limiter, helmet(), express.json());
 
   app.use("/users", userRouter);
