@@ -548,11 +548,15 @@ export const confirmMail = async (req, res, next) => {
     data,
   });
 
-  await redis.deleteKey([
+  await redis.deleteKey(
     redis.cacheKey({ filter: email, subject: cacheSubject.otp }),
+  );
+  await redis.deleteKey(
     redis.cacheKey({ filter: email, subject: cacheSubject.otpAttempts }),
+  );
+  await redis.deleteKey(
     redis.cacheKey({ filter: email, subject: cacheSubject.userData }),
-  ]);
+  );
   response(res, 201, { msg: "email confirmed" });
 };
 
@@ -719,7 +723,6 @@ export const validateMagicLinkAndPassword = async (req, res, next) => {
       returnDocument: "after",
     },
   });
-
 
   response(res, 201, { msg: "password updated" });
 };

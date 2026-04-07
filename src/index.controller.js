@@ -23,7 +23,7 @@ const bootstrap = async () => {
   app.use("/message", messageRouter);
 
   app.get("/{*demo}", (req, res) => {
-    res.send("Hello World!");
+    res.send("Hello to saraha project!");
   });
 
   app.use((err, req, res, next) => {
